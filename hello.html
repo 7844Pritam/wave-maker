@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>Voice ➜ Moving Wave Video (Pro)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    canvas { image-rendering: crisp-edges; }
+    audio { width: 100%; display: none; }
+    .range { accent-color: #6366f1; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <div class="max-w-5xl mx-auto p-6">
+    <header class="mb-6">
+      <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Voice ➜ Moving Wave Video</h1>
+      <p class="text-slate-400 mt-1">Record or upload audio, preview the animated waveform, then render a video of it.</p>
+    </header>
+
+    <!-- Controls -->
+    <section class="grid lg:grid-cols-2 gap-4 mb-4">
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+        <h2 class="font-medium mb-3">Input</h2>
+        <div class="space-y-3">
+          <div>
+            <label class="text-sm text-slate-400">Upload audio (mp3, wav, m4a…)</label>
+            <input id="fileInput" type="file" accept="audio/*"
+              class="mt-1 block w-full file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer text-slate-200"/>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="recBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">Start Mic Recording</button>
+            <button id="stopRecBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50" disabled>Stop Recording</button>
+          </div>
+          <p id="recStatus" class="text-xs text-slate-400"></p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+        <h2 class="font-medium mb-3">Playback & Render</h2>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div class="space-y-3">
+            <div class="flex items-center gap-2">
+              <button id="playBtn" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50" disabled>▶ Play / Pause</button>
+              <button id="renderBtn" class="px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50" disabled>Render Video</button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <label class="text-sm text-slate-300">Resolution</label>
+              <select id="resSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+                <option value="1280x720">1280×720 (HD)</option>
+                <option value="1920x1080">1920×1080 (Full HD)</option>
+                <option value="1080x1080">1080×1080 (Square)</option>
+                <option value="720x1280">720×1280 (Vertical)</option>
+              </select>
+              <label class="text-sm text-slate-300">FPS</label>
+              <select id="fpsSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+                <option>30</option>
+                <option>60</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label class="text-sm text-slate-300" for="styleSelect">Wave style</label>
+              <select id="styleSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+                <option value="bars">Bars</option>
+                <option value="line">Line</option>
+                <option value="mirror">Mirror Bars</option>
+              </select>
+
+              <label class="text-sm text-slate-300 ml-2" for="bgSelect">Background</label>
+              <select id="bgSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="gradient">Gradient</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Wave Look -->
+          <div class="space-y-3">
+            <div class="flex items-center gap-3">
+              <label class="text-sm text-slate-300">Use gradient</label>
+              <input id="useGradient" type="checkbox" class="w-4 h-4">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-400">Color 1</label>
+                <input id="color1" type="color" value="#60a5fa" class="w-full h-10 rounded bg-slate-800 border border-slate-700">
+              </div>
+              <div>
+                <label class="text-xs text-slate-400">Color 2 (for gradient)</label>
+                <input id="color2" type="color" value="#a78bfa" class="w-full h-10 rounded bg-slate-800 border border-slate-700">
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs text-slate-400">Opacity (0–100%)</label>
+              <input id="opacity" type="range" min="0" max="100" value="100" class="range w-full">
+            </div>
+
+            <div id="thicknessWrap">
+              <label class="text-xs text-slate-400">Thickness</label>
+              <input id="thickness" type="range" min="1" max="12" value="3" class="range w-full">
+            </div>
+          </div>
+        </div>
+
+        <p id="renderStatus" class="text-xs text-slate-400 mt-3"></p>
+        <div class="mt-2">
+          <div class="w-full h-2 bg-slate-800 rounded overflow-hidden">
+            <div id="progressBar" class="h-2 w-0 bg-indigo-500"></div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-400 mt-1">
+            <span id="progressLabel">0%</span>
+            <span id="timeLabel">00:00 / 00:00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Canvas Preview -->
+    <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+      <div class="relative w-full overflow-hidden rounded-xl border border-slate-800">
+        <canvas id="waveCanvas" width="1280" height="720" class="w-full block"></canvas>
+      </div>
+      <audio id="audio" controls class="mt-3"></audio>
+      <div id="downloadLinks" class="mt-3"></div>
+      <p class="text-xs text-slate-500 mt-2">Tip: If “Render Video” is greyed out, load or record an audio first.</p>
+    </section>
+  </div>
+
+  <script>
+    // ===== Elements =====
+    const fileInput   = document.getElementById('fileInput');
+    const audioEl     = document.getElementById('audio');
+    const playBtn     = document.getElementById('playBtn');
+    const renderBtn   = document.getElementById('renderBtn');
+    const recBtn      = document.getElementById('recBtn');
+    const stopRecBtn  = document.getElementById('stopRecBtn');
+    const recStatus   = document.getElementById('recStatus');
+    const renderStatus= document.getElementById('renderStatus');
+    const canvas      = document.getElementById('waveCanvas');
+    const ctx         = canvas.getContext('2d');
+    const resSelect   = document.getElementById('resSelect');
+    const fpsSelect   = document.getElementById('fpsSelect');
+    const styleSelect = document.getElementById('styleSelect');
+    const bgSelect    = document.getElementById('bgSelect');
+    const useGradient = document.getElementById('useGradient');
+    const color1      = document.getElementById('color1');
+    const color2      = document.getElementById('color2');
+    const opacity     = document.getElementById('opacity');
+    const thickness   = document.getElementById('thickness');
+    const thicknessWrap = document.getElementById('thicknessWrap');
+    const downloadLinks= document.getElementById('downloadLinks');
+    const progressBar = document.getElementById('progressBar');
+    const progressLabel = document.getElementById('progressLabel');
+    const timeLabel   = document.getElementById('timeLabel');
+
+    // ===== Audio graph =====
+    let audioCtx, sourceNode, analyser, dest, dataArray, rafId;
+    let isRendering = false;
+
+    // Mic record
+    let gumStream, micRecorder, micChunks = [];
+
+    function ensureAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function setupGraph() {
+      ensureAudioCtx();
+      if (sourceNode) sourceNode.disconnect();
+      if (analyser) analyser.disconnect();
+
+      sourceNode = audioCtx.createMediaElementSource(audioEl);
+      analyser   = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      dataArray  = new Uint8Array(analyser.frequencyBinCount);
+      dest       = audioCtx.createMediaStreamDestination();
+
+      sourceNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      sourceNode.connect(dest);
+    }
+
+    function formatTime(t){ if(!isFinite(t)) return '00:00'; const m = Math.floor(t/60), s = Math.floor(t%60); return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+
+    function resizeCanvas() {
+      const [w,h] = resSelect.value.split('x').map(Number);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    resizeCanvas();
+    resSelect.addEventListener('change', resizeCanvas);
+
+    // Helpers
+    function hexToRgb(hex){
+      const h = hex.replace('#','');
+      const bigint = parseInt(h,16);
+      if (h.length === 3){
+        const r = (bigint >> 8) & 0xF; const g = (bigint >> 4) & 0xF; const b = bigint & 0xF;
+        return { r: r*17, g: g*17, b: b*17 };
+      }
+      return { r:(bigint>>16)&255, g:(bigint>>8)&255, b:bigint&255 };
+    }
+    function rgbaString(hex, a){
+      const {r,g,b} = hexToRgb(hex); return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    // Background
+    function paintBackground() {
+      const [w,h] = [canvas.width / (window.devicePixelRatio||1), canvas.height / (window.devicePixelRatio||1)];
+      if (bgSelect.value === 'light') {
+        ctx.fillStyle = '#f8fafc';
+      } else if (bgSelect.value === 'gradient') {
+        const g = ctx.createLinearGradient(0,0,w,h);
+        g.addColorStop(0, '#0f172a');
+        g.addColorStop(1, '#1e293b');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = '#020617';
+      }
+      ctx.fillRect(0,0,w,h);
+    }
+
+    function getWavePaintStyle(fillMode=false) {
+      const a = (+opacity.value)/100;
+      if (useGradient.checked) {
+        const [w,h] = [canvas.width/(window.devicePixelRatio||1), canvas.height/(window.devicePixelRatio||1)];
+        const g = ctx.createLinearGradient(0,0,w,0);
+        g.addColorStop(0, rgbaString(color1.value, a));
+        g.addColorStop(1, rgbaString(color2.value, a));
+        return g;
+      }
+      // solid
+      return rgbaString(color1.value, a);
+    }
+
+    function drawWave() {
+      if (!analyser) return;
+      analyser.getByteTimeDomainData(dataArray);
+
+      const [w,h] = [canvas.width / (window.devicePixelRatio||1), canvas.height / (window.devicePixelRatio||1)];
+      paintBackground();
+
+      const style = styleSelect.value;
+      const paint = getWavePaintStyle(style!=='line' /* fill? */);
+
+      if (style === 'line') {
+        ctx.lineWidth = +thickness.value;
+        ctx.strokeStyle = paint;
+        ctx.beginPath();
+        const slice = w / dataArray.length;
+        for (let i=0; i<dataArray.length; i++) {
+          const v = dataArray[i] / 128.0;
+          const y = v * h/2;
+          const x = i * slice;
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = paint;
+        const barCount = 180;
+        const step = Math.max(1, Math.floor(dataArray.length / barCount));
+        const baseWidth = (w / barCount) * 0.7;
+        const barWidth = Math.max(1, baseWidth * (+thickness.value) / 3); // thickness scales bars
+        const centerY = h/2;
+        for (let i=0; i<barCount; i++) {
+          const v = dataArray[i*step] / 255;
+          const barH = Math.max(2, v * (h*0.35));
+          const x = i * (w / barCount) + (w / barCount - barWidth)/2;
+          if (style === 'mirror') {
+            ctx.fillRect(x, centerY, barWidth, -barH);
+            ctx.fillRect(x, centerY, barWidth, +barH);
+          } else {
+            ctx.fillRect(x, h - barH - 8, barWidth, barH);
+          }
+        }
+      }
+
+      timeLabel.textContent = `${formatTime(audioEl.currentTime)} / ${formatTime(audioEl.duration || 0)}`;
+
+      if (!isRendering && !audioEl.paused) {
+        rafId = requestAnimationFrame(drawWave);
+      }
+    }
+
+    // UI interactions
+    [styleSelect, bgSelect, color1, color2, opacity, thickness, useGradient].forEach(el=>{
+      el.addEventListener('input', ()=> { if(!audioEl.paused) drawWave(); else paintBackground(); });
+    });
+
+    // Show/hide thickness (still useful for bars as width scale)
+    function syncThicknessVisibility(){
+      // Keep visible for all; line uses stroke width, bars use width scale
+      thicknessWrap.style.display = 'block';
+    }
+    styleSelect.addEventListener('change', syncThicknessVisibility);
+    syncThicknessVisibility();
+
+    // Load file
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      audioEl.src = URL.createObjectURL(file);
+      audioEl.load();
+      ensureAudioCtx();
+      setupGraph();
+      playBtn.disabled = false;
+      renderBtn.disabled = false;
+      try { await audioEl.play(); } catch(_) {}
+    });
+
+    playBtn.addEventListener('click', async () => {
+      ensureAudioCtx();
+      if (!sourceNode) setupGraph();
+      if (audioEl.paused) {
+        await audioEl.play();
+        drawWave();
+      } else {
+        audioEl.pause();
+      }
+    });
+    audioEl.addEventListener('play', () => { cancelAnimationFrame(rafId); drawWave(); });
+    audioEl.addEventListener('pause', () => cancelAnimationFrame(rafId));
+
+    // ===== MIC RECORD → blob → load =====
+    recBtn.addEventListener('click', async () => {
+      try {
+        gumStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const opts = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? { mimeType: 'audio/webm;codecs=opus' } : {};
+        micRecorder = new MediaRecorder(gumStream, opts);
+        micChunks = [];
+        micRecorder.ondataavailable = e => { if (e.data.size) micChunks.push(e.data); };
+        micRecorder.onstop = () => {
+          const blob = new Blob(micChunks, { type: 'audio/webm' });
+          const url = URL.createObjectURL(blob);
+          audioEl.src = url;
+          audioEl.load();
+          ensureAudioCtx(); setupGraph();
+          playBtn.disabled = false; renderBtn.disabled = false;
+          recStatus.textContent = 'Recording complete. Ready to play/render.';
+          if (gumStream) { gumStream.getTracks().forEach(t => t.stop()); gumStream = null; }
+        };
+        micRecorder.start();
+        recStatus.textContent = 'Recording… speak now. Click “Stop Recording” when done.';
+        recBtn.disabled = true; stopRecBtn.disabled = false;
+      } catch (err) {
+        console.error(err);
+        recStatus.textContent = 'Mic permission denied or unsupported.';
+      }
+    });
+    stopRecBtn.addEventListener('click', () => {
+      if (micRecorder && micRecorder.state !== 'inactive') micRecorder.stop();
+      recBtn.disabled = false; stopRecBtn.disabled = true;
+    });
+
+    // ===== RENDER VIDEO with progress =====
+    renderBtn.addEventListener('click', async () => {
+      if (!sourceNode || !dest) { alert('Load or record audio first.'); return; }
+
+      const fps = parseInt(fpsSelect.value, 10) || 30;
+      const canvasStream = canvas.captureStream(fps);
+      const mixedStream = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks()
+      ]);
+
+      let mimeType = 'video/webm;codecs=vp9,opus';
+      if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm;codecs=vp8,opus';
+      const recorder = new MediaRecorder(mixedStream, { mimeType, videoBitsPerSecond: 6_000_000 });
+
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mimeType });
+        const url  = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `voice-wave-${Date.now()}.webm`;
+        a.textContent = 'Download video (.webm)';
+        a.className = 'inline-block px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500';
+
+        downloadLinks.innerHTML = '';
+        downloadLinks.appendChild(a);
+
+        renderStatus.textContent = 'Render complete.';
+        progressBar.style.width = '100%';
+        progressLabel.textContent = '100%';
+        isRendering = false;
+      };
+
+      // Prep progress UI
+      renderStatus.textContent = 'Rendering…';
+      progressBar.style.width = '0%';
+      progressLabel.textContent = '0%';
+      downloadLinks.innerHTML = '';
+
+      // Start from 0 for clean output
+      audioEl.currentTime = 0;
+
+      // Progress loop (based on audio currentTime / duration)
+      isRendering = true;
+      function renderLoop() {
+        if (!isRendering) return;
+        drawWave();
+        const dur = audioEl.duration || 0;
+        const cur = Math.min(audioEl.currentTime, dur || 0);
+        if (dur > 0) {
+          const pct = Math.max(0, Math.min(100, Math.round((cur / dur) * 100)));
+          progressBar.style.width = pct + '%';
+          progressLabel.textContent = pct + '%';
+        }
+        requestAnimationFrame(renderLoop);
+      }
+
+      // GO
+      recorder.start(100);
+      try { await audioEl.play(); } catch(_){}
+      renderLoop();
+
+      const onEnded = () => {
+        audioEl.removeEventListener('ended', onEnded);
+        recorder.stop();
+        isRendering = false;
+      };
+      audioEl.addEventListener('ended', onEnded);
+    });
+
+    // Idle preview
+    (function idlePreview(){
+      paintBackground();
+      ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1;
+      const [w,h] = [canvas.width/(window.devicePixelRatio||1), canvas.height/(window.devicePixelRatio||1)];
+      for (let x=0;x<w;x+=32){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      for (let y=0;y<h;y+=32){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+    })();
+
+    // Mobile audio policy: resume AudioContext on gesture
+    window.addEventListener('click', () => { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); });
+  </script>
+</body>
+</html>

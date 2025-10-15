@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>Voice ➜ Wave Video (Sidebar UI + Audio Enhance)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    canvas { image-rendering: crisp-edges; }
+    audio { display:none; }
+    .checker {
+      background:
+        conic-gradient(#0000 90deg,#0b1220 0 180deg,#0000 0) 0 0/16px 16px,
+        conic-gradient(#0000 90deg,#0f172a 0 180deg,#0000 0) 8px 8px/16px 16px;
+    }
+    .range { accent-color:#6366f1; }
+    .thin-scroll::-webkit-scrollbar{width:8px}
+    .thin-scroll::-webkit-scrollbar-thumb{background:#1f2937;border-radius:8px}
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <div class="min-h-screen lg:grid lg:grid-cols-[360px,1fr]">
+    <!-- SIDEBAR -->
+    <aside class="border-r border-slate-800/70 bg-slate-950/60 backdrop-blur supports-[backdrop-filter]:bg-slate-950/40">
+      <div class="max-lg:px-6 lg:px-5 py-4 lg:py-6 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto thin-scroll">
+        <h1 class="text-xl font-semibold tracking-tight">Voice ➜ Wave Video</h1>
+        <p class="text-slate-400 text-sm mt-1">Controls</p>
+
+        <div class="mt-5 space-y-5">
+          <!-- INPUT -->
+          <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+            <h2 class="font-medium mb-3">Input</h2>
+            <label class="text-xs text-slate-400">Upload audio</label>
+            <input id="fileInput" type="file" accept="audio/*"
+                   class="mt-1 block w-full text-sm file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"/>
+
+            <div class="flex flex-wrap items-center gap-2 mt-3">
+              <button id="recBtn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">
+                Start Mic
+              </button>
+              <button id="stopRecBtn" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50" disabled>
+                Stop
+              </button>
+            </div>
+            <p id="recStatus" class="text-xs text-slate-400 mt-2"></p>
+          </section>
+
+          <!-- PLAYBACK -->
+          <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+            <h2 class="font-medium mb-3">Playback</h2>
+            <div class="flex items-center gap-2">
+              <button id="playBtn" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50" disabled>
+                ▶ Play / Pause
+              </button>
+              <span id="timeLabel" class="text-xs text-slate-400 ml-1">00:00 / 00:00</span>
+            </div>
+          </section>
+
+          <!-- APPEARANCE -->
+          <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+            <h2 class="font-medium mb-3">Appearance</h2>
+
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-xs text-slate-400">Wave style
+                <select id="styleSelect" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 w-full">
+                  <option value="line">Line</option>
+                  <option value="bars" selected>Bars</option>
+                  <option value="mirror">Mirror Bars</option>
+                </select>
+              </label>
+
+              <label class="text-xs text-slate-400">Background
+                <select id="bgSelect" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 w-full">
+                  <option value="dark" selected>Dark</option>
+                  <option value="light">Light</option>
+                  <option value="gradient">Gradient</option>
+                  <option value="transparent">Transparent</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-3 mt-3">
+              <label class="text-xs text-slate-400 flex items-center gap-2">
+                <input id="useGradient" type="checkbox" class="w-4 h-4">
+                Use gradient for wave
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <label class="text-xs text-slate-400">Color 1
+                <input id="color1" type="color" value="#60a5fa"
+                       class="mt-1 w-full h-10 rounded bg-slate-800 border border-slate-700">
+              </label>
+              <label class="text-xs text-slate-400">Color 2 (gradient)
+                <input id="color2" type="color" value="#a78bfa"
+                       class="mt-1 w-full h-10 rounded bg-slate-800 border border-slate-700">
+              </label>
+            </div>
+
+            <label class="block text-xs text-slate-400 mt-4">Opacity (0–100%)
+              <input id="opacity" type="range" min="0" max="100" value="100" class="range w-full">
+            </label>
+
+            <label class="block text-xs text-slate-400 mt-3">Thickness
+              <input id="thickness" type="range" min="1" max="12" value="3" class="range w-full">
+            </label>
+          </section>
+
+          <!-- AUDIO ENHANCE (NEW) -->
+          <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+            <h2 class="font-medium mb-3">Audio Enhance (beta)</h2>
+
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-xs text-slate-400">Preset
+                <select id="presetSelect" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 w-full">
+                  <option value="none" selected>None</option>
+                  <option value="voiceClean">Voice Clean</option>
+                  <option value="podcastWarm">Podcast Warm</option>
+                </select>
+              </label>
+              <label class="text-xs text-slate-400">Hum
+                <select id="humSelect" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 w-full">
+                  <option value="off" selected>Off</option>
+                  <option value="50">50 Hz</option>
+                  <option value="60">60 Hz</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <label class="text-xs text-slate-400">High-pass (Hz)
+                <input id="hpFreq" type="range" min="20" max="300" value="80" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="hpLabel">80 Hz</span>
+              </label>
+              <label class="text-xs text-slate-400">Low-pass (Hz)
+                <input id="lpFreq" type="range" min="4000" max="20000" value="16000" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="lpLabel">16,000 Hz</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <label class="text-xs text-slate-400">De-esser (0–1)
+                <input id="deessAmt" type="range" min="0" max="1" step="0.01" value="0.35" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="deessLabel">0.35</span>
+              </label>
+              <label class="text-xs text-slate-400">Output Gain (dB)
+                <input id="outGain" type="range" min="-12" max="12" step="0.5" value="0" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="gainLabel">0 dB</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <label class="text-xs text-slate-400">Comp Threshold (dB)
+                <input id="compThresh" type="range" min="-60" max="0" step="1" value="-24" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="threshLabel">-24 dB</span>
+              </label>
+              <label class="text-xs text-slate-400">Comp Ratio
+                <input id="compRatio" type="range" min="1" max="20" step="0.5" value="4" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="ratioLabel">4:1</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <label class="text-xs text-slate-400">Attack (ms)
+                <input id="compAttack" type="range" min="0" max="100" step="1" value="10" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="attackLabel">10 ms</span>
+              </label>
+              <label class="text-xs text-slate-400">Release (ms)
+                <input id="compRelease" type="range" min="10" max="1000" step="10" value="150" class="range w-full">
+                <span class="text-[10px] text-slate-500" id="releaseLabel">150 ms</span>
+              </label>
+            </div>
+
+            <div class="mt-3 flex items-center gap-3">
+              <label class="text-xs text-slate-400 flex items-center gap-2">
+                <input id="humHarmonic" type="checkbox" class="w-4 h-4">
+                Remove 2nd harmonic
+              </label>
+              <label class="text-xs text-slate-400 flex items-center gap-2">
+                <input id="fxBypass" type="checkbox" class="w-4 h-4">
+                Bypass FX
+              </label>
+            </div>
+          </section>
+
+          <!-- OUTPUT -->
+          <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+            <h2 class="font-medium mb-3">Output</h2>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-xs text-slate-400">Resolution
+                <select id="resSelect" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 w-full">
+                  <option value="1280x720" selected>1280×720 (HD)</option>
+                  <option value="1920x1080">1920×1080 (Full HD)</option>
+                  <option value="1080x1080">1080×1080 (Square)</option>
+                  <option value="720x1280">720×1280 (Vertical)</option>
+                </select>
+              </label>
+              <label class="text-xs text-slate-400">FPS
+                <select id="fpsSelect" class="mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 w-full">
+                  <option>30</option>
+                  <option>60</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <!-- RENDER -->
+          <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+            <h2 class="font-medium mb-3">Render</h2>
+            <button id="renderBtn" class="w-full px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50" disabled>
+              Render Video
+            </button>
+            <p id="renderStatus" class="text-xs text-slate-400 mt-2"></p>
+            <div class="mt-2">
+              <div class="w-full h-2 bg-slate-800 rounded overflow-hidden">
+                <div id="progressBar" class="h-2 w-0 bg-indigo-500"></div>
+              </div>
+              <div class="flex justify-between text-xs text-slate-400 mt-1">
+                <span id="progressLabel">0%</span>
+                <span id="etaLabel">ETA: --</span>
+              </div>
+            </div>
+            <div id="downloadLinks" class="mt-3"></div>
+          </section>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PREVIEW -->
+    <main class="p-6 lg:p-8">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-medium">Live Preview</h2>
+      </div>
+
+      <div id="canvasWrap" class="relative w-full overflow-hidden rounded-2xl border border-slate-800 checker">
+        <canvas id="waveCanvas" width="1280" height="720" class="w-full block"></canvas>
+      </div>
+      <audio id="audio" controls class="mt-3"></audio>
+
+      <p class="text-xs text-slate-500 mt-3">
+        Transparent background uses VP9 with alpha. Some players flatten alpha to black/white.
+      </p>
+    </main>
+  </div>
+
+  <script>
+    // ---------- Elements ----------
+    const fileInput = document.getElementById('fileInput');
+    const audioEl   = document.getElementById('audio');
+    const playBtn   = document.getElementById('playBtn');
+    const recBtn    = document.getElementById('recBtn');
+    const stopRecBtn= document.getElementById('stopRecBtn');
+    const recStatus = document.getElementById('recStatus');
+    const renderBtn = document.getElementById('renderBtn');
+    const renderStatus = document.getElementById('renderStatus');
+    const progressBar  = document.getElementById('progressBar');
+    const progressLabel= document.getElementById('progressLabel');
+    const etaLabel     = document.getElementById('etaLabel');
+
+    const canvas   = document.getElementById('waveCanvas');
+    const ctx      = canvas.getContext('2d');
+    const canvasWrap = document.getElementById('canvasWrap');
+
+    const styleSelect = document.getElementById('styleSelect');
+    const bgSelect    = document.getElementById('bgSelect');
+    const resSelect   = document.getElementById('resSelect');
+    const fpsSelect   = document.getElementById('fpsSelect');
+    const useGradient = document.getElementById('useGradient');
+    const color1      = document.getElementById('color1');
+    const color2      = document.getElementById('color2');
+    const opacity     = document.getElementById('opacity');
+    const thickness   = document.getElementById('thickness');
+    const timeLabel   = document.getElementById('timeLabel');
+    const downloadLinks = document.getElementById('downloadLinks');
+
+    // Audio Enhance controls
+    const presetSelect = document.getElementById('presetSelect');
+    const humSelect    = document.getElementById('humSelect');
+    const humHarmonic  = document.getElementById('humHarmonic');
+    const hpFreq       = document.getElementById('hpFreq');
+    const lpFreq       = document.getElementById('lpFreq');
+    const deessAmt     = document.getElementById('deessAmt');
+    const outGain      = document.getElementById('outGain');
+    const compThresh   = document.getElementById('compThresh');
+    const compRatio    = document.getElementById('compRatio');
+    const compAttack   = document.getElementById('compAttack');
+    const compRelease  = document.getElementById('compRelease');
+    const fxBypass     = document.getElementById('fxBypass');
+
+    const hpLabel = document.getElementById('hpLabel');
+    const lpLabel = document.getElementById('lpLabel');
+    const deessLabel = document.getElementById('deessLabel');
+    const gainLabel = document.getElementById('gainLabel');
+    const threshLabel = document.getElementById('threshLabel');
+    const ratioLabel = document.getElementById('ratioLabel');
+    const attackLabel = document.getElementById('attackLabel');
+    const releaseLabel = document.getElementById('releaseLabel');
+
+    // ---------- Audio graph ----------
+    let audioCtx, sourceNode, analyser, dest, dataArray, rafId;
+    let isRendering = false;
+
+    // FX nodes
+    let preGain, hp, humNotch, humNotch2, lp, deessBP, deessGain, comp, postGain, splitter, merger;
+
+    // Mic recording
+    let gumStream, micRecorder, micChunks = [];
+
+    function ensureAudioCtx(){
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    // Build / rebuild the processing chain
+    function setupGraph(){
+      ensureAudioCtx();
+
+      // Disconnect old
+      [sourceNode, analyser, dest, preGain, hp, humNotch, humNotch2, lp, deessBP, deessGain, comp, postGain].forEach(n=>{
+        try{ n && n.disconnect(); }catch{}
+      });
+
+      if (!sourceNode) sourceNode = audioCtx.createMediaElementSource(audioEl);
+
+      // Create nodes
+      analyser  = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+      dest      = audioCtx.createMediaStreamDestination();
+
+      preGain   = audioCtx.createGain();
+      hp        = audioCtx.createBiquadFilter(); hp.type='highpass';
+      humNotch  = audioCtx.createBiquadFilter(); humNotch.type='notch';
+      humNotch2 = audioCtx.createBiquadFilter(); humNotch2.type='notch';
+      lp        = audioCtx.createBiquadFilter(); lp.type='lowpass';
+
+      // De-esser: bandpass 6–9k into negative gain mix (simple subtractive de-ess)
+      // Split: dry path + de-ess band path inverted and mixed back
+      deessBP   = audioCtx.createBiquadFilter(); deessBP.type='bandpass';
+      deessGain = audioCtx.createGain();
+
+      comp      = audioCtx.createDynamicsCompressor();
+      postGain  = audioCtx.createGain();
+
+      splitter = audioCtx.createChannelSplitter(2);
+      merger   = audioCtx.createChannelMerger(2);
+
+      // Parameter init
+      updateFXParams();
+
+      // Routing:
+      // source -> preGain -> hp -> humNotch -> (humNotch2 optional) -> lp -> (split dry + de-ess) -> comp -> postGain
+      // Also to analyser & destination
+      sourceNode.connect(preGain);
+      preGain.connect(hp);
+      hp.connect(humNotch);
+      humNotch.connect(humNotch2);
+      humNotch2.connect(lp);
+
+      // De-ess network
+      // Tap after LP: send to deessBP -> deessGain (inverted) -> mix with dry via GainNode summing before comp.
+      const sumGain = audioCtx.createGain(); // summing bus
+      lp.connect(sumGain);                   // dry
+      lp.connect(deessBP);                   // side path
+      deessGain.gain.value = -Math.abs(parseFloat(deessAmt.value) || 0); // invert
+      deessBP.connect(deessGain);
+      deessGain.connect(sumGain);
+
+      // Sum -> comp -> postGain -> analyser+dest
+      sumGain.connect(comp);
+      comp.connect(postGain);
+      postGain.connect(analyser);
+      postGain.connect(audioCtx.destination);
+      postGain.connect(dest);
+
+      // Allow bypass: when bypassed, route source directly to analyser/dest
+      applyBypass();
+    }
+
+    function applyBypass(){
+      // This simply toggles preGain to -inf and sends a parallel dry path if bypassed.
+      // Simpler: change connection of sourceNode when toggled.
+      try{
+        sourceNode.disconnect();
+      }catch{}
+      if (fxBypass.checked){
+        sourceNode.connect(analyser);
+        sourceNode.connect(audioCtx.destination);
+        sourceNode.connect(dest);
+      } else {
+        sourceNode.connect(preGain);
+      }
+    }
+
+    // Human-friendly number formatting
+    function fmtHz(v){
+      return v >= 1000 ? (Math.round(v/100)/10)+'k' : String(v);
+    }
+
+    function updateFXParams(){
+      // HP/LP
+      const hpF = +hpFreq.value;
+      const lpF = +lpFreq.value;
+      hp.frequency.value = hpF; hp.Q.value = 0.707;
+      lp.frequency.value = lpF; lp.Q.value = 0.707;
+      hpLabel.textContent = `${hpF} Hz`;
+      lpLabel.textContent = `${lpF.toLocaleString()} Hz`;
+
+      // Hum notch
+      const hum = humSelect.value;
+      if (hum === 'off'){
+        humNotch.frequency.value = 10; humNotch.Q.value = 0.0001; // effectively disabled
+        humNotch2.frequency.value = 10; humNotch2.Q.value = 0.0001;
+      } else {
+        const base = parseInt(hum,10);
+        humNotch.frequency.value = base; humNotch.Q.value = 30; // narrow
+        if (humHarmonic.checked){
+          humNotch2.frequency.value = base*2; humNotch2.Q.value = 25;
+        } else {
+          humNotch2.frequency.value = 10; humNotch2.Q.value = 0.0001;
+        }
+      }
+
+      // De-esser band ~7.2k center, Q to cover ~6–9k
+      deessBP.frequency.value = 7200;
+      deessBP.Q.value = 0.9;
+      const amt = Math.max(0, Math.min(1, parseFloat(deessAmt.value)||0));
+      deessGain.gain.value = -amt; // subtract that band
+      deessLabel.textContent = amt.toFixed(2);
+
+      // Compressor
+      comp.threshold.value = parseFloat(compThresh.value)||-24;
+      comp.ratio.value     = parseFloat(compRatio.value)||4;
+      comp.attack.value    = (parseFloat(compAttack.value)||10)/1000;
+      comp.release.value   = (parseFloat(compRelease.value)||150)/1000;
+      threshLabel.textContent = `${comp.threshold.value|0} dB`;
+      ratioLabel.textContent  = `${parseFloat(compRatio.value)}:1`;
+      attackLabel.textContent = `${compAttack.value} ms`;
+      releaseLabel.textContent= `${compRelease.value} ms`;
+
+      // Gains
+      preGain.gain.value  = 1.0;
+      postGain.gain.value = Math.pow(10, (parseFloat(outGain.value)||0)/20);
+      gainLabel.textContent = `${outGain.value} dB`;
+    }
+
+    function applyPreset(name){
+      if (name==='voiceClean'){
+        hpFreq.value = 90;  lpFreq.value = 15000;
+        humSelect.value = '50'; humHarmonic.checked = true;
+        deessAmt.value = 0.45;
+        compThresh.value = -26; compRatio.value = 3.5; compAttack.value = 8; compRelease.value = 180;
+        outGain.value = 2;
+      } else if (name==='podcastWarm'){
+        hpFreq.value = 70;  lpFreq.value = 14000;
+        humSelect.value = '50'; humHarmonic.checked = true;
+        deessAmt.value = 0.30;
+        compThresh.value = -28; compRatio.value = 4.5; compAttack.value = 12; compRelease.value = 220;
+        outGain.value = 3;
+      } else { // none
+        hpFreq.value = 80; lpFreq.value = 16000;
+        humSelect.value = 'off'; humHarmonic.checked = false;
+        deessAmt.value = 0.35;
+        compThresh.value = -24; compRatio.value = 4; compAttack.value = 10; compRelease.value = 150;
+        outGain.value = 0;
+      }
+      updateFXParams();
+    }
+
+    function setupGraphIfNeeded(){
+      ensureAudioCtx();
+      if (!sourceNode) sourceNode = audioCtx.createMediaElementSource(audioEl);
+      setupGraph();
+    }
+
+    function formatTime(t){
+      if(!isFinite(t)) return '00:00';
+      const m = Math.floor(t/60), s = Math.floor(t%60);
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function resizeCanvas(){
+      const [w,h] = resSelect.value.split('x').map(Number);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = w*dpr;
+      canvas.height = h*dpr;
+      canvas.style.width = w+'px';
+      canvas.style.height= h+'px';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    resizeCanvas();
+    resSelect.addEventListener('change', resizeCanvas);
+
+    // Helpers
+    function hexToRgb(hex){
+      const h = hex.replace('#','');
+      const b = parseInt(h,16);
+      if (h.length===3){
+        const r=(b>>8)&0xF, g=(b>>4)&0xF, bl=b&0xF;
+        return {r:r*17,g:g*17,b:bl*17};
+      }
+      return {r:(b>>16)&255,g:(b>>8)&255,b:b&255};
+    }
+    function rgbaString(hex, a){
+      const {r,g,b} = hexToRgb(hex);
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    // Background
+    function clearOrPaintBackground(){
+      const transparent = (bgSelect.value === 'transparent');
+      const [w,h] = [canvas.width/(window.devicePixelRatio||1), canvas.height/(window.devicePixelRatio||1)];
+      if (transparent){
+        ctx.clearRect(0,0,w,h);
+      } else if (bgSelect.value === 'light'){
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0,0,w,h);
+      } else if (bgSelect.value === 'gradient'){
+        const g = ctx.createLinearGradient(0,0,w,h);
+        g.addColorStop(0, '#0f172a');
+        g.addColorStop(1, '#1e293b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0,0,w,h);
+      } else {
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0,0,w,h);
+      }
+      canvasWrap.classList.toggle('checker', transparent);
+    }
+
+    function wavePaint(fill=false){
+      const a = (+opacity.value)/100;
+      if (useGradient.checked){
+        const [w,h] = [canvas.width/(window.devicePixelRatio||1), canvas.height/(window.devicePixelRatio||1)];
+        const g = ctx.createLinearGradient(0,0,w,0);
+        g.addColorStop(0, rgbaString(color1.value, a));
+        g.addColorStop(1, rgbaString(color2.value, a));
+        return g;
+      }
+      return rgbaString(color1.value, a);
+    }
+
+    function drawWave(){
+      if (!analyser) return;
+      analyser.getByteTimeDomainData(dataArray);
+
+      const [w,h] = [canvas.width/(window.devicePixelRatio||1), canvas.height/(window.devicePixelRatio||1)];
+      clearOrPaintBackground();
+
+      const style = styleSelect.value;
+
+      if (style === 'line'){
+        ctx.lineWidth = +thickness.value;
+        ctx.strokeStyle = wavePaint(false);
+        ctx.beginPath();
+        const slice = w / dataArray.length;
+        for (let i=0;i<dataArray.length;i++){
+          const v = dataArray[i]/128.0;
+          const y = v * h/2;
+          const x = i*slice;
+          i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = wavePaint(true);
+        const bars = 180;
+        const step = Math.max(1, Math.floor(dataArray.length/bars));
+        const baseW = (w/bars)*0.7;
+        const barW = Math.max(1, baseW * (+thickness.value)/3);
+        const cy = h/2;
+        for (let i=0;i<bars;i++){
+          const v = dataArray[i*step]/255;
+          const bh = Math.max(2, v*(h*0.35));
+          const x = i*(w/bars)+(w/bars-barW)/2;
+          if (style==='mirror'){
+            ctx.fillRect(x, cy, barW, -bh);
+            ctx.fillRect(x, cy, barW, +bh);
+          } else {
+            ctx.fillRect(x, h-bh-8, barW, bh);
+          }
+        }
+      }
+
+      timeLabel.textContent = `${formatTime(audioEl.currentTime)} / ${formatTime(audioEl.duration||0)}`;
+      if (!isRendering && !audioEl.paused){
+        rafId = requestAnimationFrame(drawWave);
+      }
+    }
+
+    // Live updates
+    [styleSelect,bgSelect,resSelect,useGradient,color1,color2,opacity,thickness].forEach(el=>{
+      el.addEventListener('input',()=>{ if(!audioEl.paused) drawWave(); else clearOrPaintBackground(); });
+    });
+
+    // FX UI wire-up
+    [hpFreq, lpFreq, deessAmt, outGain, compThresh, compRatio, compAttack, compRelease, humSelect, humHarmonic].forEach(el=>{
+      el.addEventListener('input', ()=>{ setupGraphIfNeeded(); updateFXParams(); });
+      el.addEventListener('change', ()=>{ setupGraphIfNeeded(); updateFXParams(); });
+    });
+    fxBypass.addEventListener('change', ()=>{ setupGraphIfNeeded(); applyBypass(); });
+    presetSelect.addEventListener('change', ()=>{ applyPreset(presetSelect.value); });
+
+    // Load file
+    fileInput.addEventListener('change', async e=>{
+      const f = e.target.files[0];
+      if (!f) return;
+      audioEl.src = URL.createObjectURL(f);
+      audioEl.load();
+      ensureAudioCtx();
+      sourceNode = null; // rebuild fresh for new source
+      setupGraphIfNeeded();
+      playBtn.disabled = false; renderBtn.disabled = false;
+      try{ await audioEl.play(); }catch{}
+    });
+
+    // Playback
+    playBtn.addEventListener('click', async ()=>{
+      ensureAudioCtx();
+      setupGraphIfNeeded();
+      if (audioEl.paused){ await audioEl.play(); drawWave(); }
+      else audioEl.pause();
+    });
+    audioEl.addEventListener('play', ()=>{ cancelAnimationFrame(rafId); drawWave(); });
+    audioEl.addEventListener('pause', ()=> cancelAnimationFrame(rafId));
+
+    // Mic record (with built-in browser noise suppression / AGC / echo cancel)
+    recBtn.addEventListener('click', async ()=>{
+      try{
+        gumStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1
+          }
+        });
+        const opts = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? {mimeType:'audio/webm;codecs=opus'} : {};
+        micRecorder = new MediaRecorder(gumStream, opts);
+        micChunks = [];
+        micRecorder.ondataavailable = e=>{ if (e.data.size) micChunks.push(e.data); };
+        micRecorder.onstop = ()=>{
+          const blob = new Blob(micChunks,{type:'audio/webm'});
+          audioEl.src = URL.createObjectURL(blob);
+          audioEl.load();
+          ensureAudioCtx();
+          sourceNode = null;
+          setupGraphIfNeeded();
+          playBtn.disabled=false; renderBtn.disabled=false;
+          recStatus.textContent='Recording complete. Browser noise suppression applied. Ready to play/render.';
+          if (gumStream){ gumStream.getTracks().forEach(t=>t.stop()); gumStream=null; }
+        };
+        micRecorder.start();
+        recStatus.textContent='Recording… speak now, then click Stop.';
+        recBtn.disabled = true; stopRecBtn.disabled = false;
+      }catch(e){
+        console.error(e); recStatus.textContent='Mic permission denied or unsupported.';
+      }
+    });
+    stopRecBtn.addEventListener('click', ()=>{
+      if (micRecorder && micRecorder.state!=='inactive') micRecorder.stop();
+      recBtn.disabled=false; stopRecBtn.disabled=true;
+    });
+
+    // Render with progress + ETA
+    renderBtn.addEventListener('click', async ()=>{
+      // Ensure graph exists so processed audio is routed into dest
+      setupGraphIfNeeded();
+      if (!dest){ alert('Load or record audio first.'); return; }
+
+      const fps = parseInt(fpsSelect.value,10) || 30;
+      const canvasStream = canvas.captureStream(fps);
+      const mixedStream = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks()
+      ]);
+
+      let mimeType = 'video/webm;codecs=vp9,opus';
+      if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm;codecs=vp8,opus';
+      const recorder = new MediaRecorder(mixedStream, { mimeType, videoBitsPerSecond: 6_000_000 });
+
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = ()=>{
+        const blob = new Blob(chunks,{type:mimeType});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `voice-wave-${Date.now()}.webm`;
+        a.textContent = 'Download video (.webm)';
+        a.className = 'inline-block px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500';
+
+        // Optional: naive MP4 note
+        const note = document.createElement('p');
+        note.className = 'text-xs text-slate-400 mt-2';
+        note.textContent = 'Need MP4? Convert this WEBM with HandBrake or ffmpeg (H.264). Alpha transparency is supported in WebM/VP9 only.';
+
+        downloadLinks.innerHTML='';
+        downloadLinks.appendChild(a);
+        downloadLinks.appendChild(note);
+
+        renderStatus.textContent='Render complete.';
+        progressBar.style.width='100%'; progressLabel.textContent='100%'; etaLabel.textContent='ETA: 0s';
+        isRendering=false;
+      };
+
+      // UI
+      renderStatus.textContent='Rendering… (enhanced audio applied)';
+      downloadLinks.innerHTML='';
+      progressBar.style.width='0%'; progressLabel.textContent='0%'; etaLabel.textContent='ETA: --';
+
+      // start from 0 for clean pass
+      audioEl.currentTime = 0;
+
+      // progress loop
+      const startTs = performance.now();
+      isRendering=true;
+      function loop(){
+        if (!isRendering) return;
+        drawWave();
+        const d = audioEl.duration || 0;
+        const c = Math.min(audioEl.currentTime, d || 0);
+        if (d>0){
+          const pct = Math.max(0, Math.min(100, Math.round((c/d)*100)));
+          progressBar.style.width = pct+'%';
+          progressLabel.textContent = pct+'%';
+          const elapsed = (performance.now()-startTs)/1000;
+          const eta = pct>0 ? ((elapsed/pct)*(100-pct)) : NaN;
+          etaLabel.textContent = isFinite(eta) ? `ETA: ${Math.max(0,eta|0)}s` : 'ETA: --';
+        }
+        requestAnimationFrame(loop);
+      }
+
+      recorder.start(100);
+      try{ await audioEl.play(); }catch{}
+      loop();
+
+      const onEnded = ()=>{
+        audioEl.removeEventListener('ended', onEnded);
+        recorder.stop(); isRendering=false;
+      };
+      audioEl.addEventListener('ended', onEnded);
+    });
+
+    // Idle checkerboard visible initially
+    clearOrPaintBackground();
+
+    // Resume AudioContext on user gesture (mobile)
+    window.addEventListener('click', ()=>{ if (audioCtx && audioCtx.state==='suspended') audioCtx.resume(); });
+
+    // Init defaults
+    applyPreset('none');
+  </script>
+</body>
+</html>
